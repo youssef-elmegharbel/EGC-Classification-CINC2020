@@ -12,7 +12,7 @@ from docxcompose.composer import Composer
 
 EXPECTED = range(1, 9)
 root = Path(__file__).resolve().parents[1] / "report"
-files = [f for f in sorted((root / "sections").glob("*.docx")) if not f.name.startswith("~$")]
+files = [f for f in sorted((root / "sections").glob("M*_sections.docx")) if not f.name.startswith("~$")]
 assert files, "no section files found"
 
 
