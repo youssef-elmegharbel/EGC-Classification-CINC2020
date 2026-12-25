@@ -33,8 +33,9 @@ SPACES = {
     "lvq": {"n_prototypes": (1, 20, "int"), "learning_rate": (0.005, 0.3, "log"), "epochs": (5, 40, "int")},
     "rbf": {"n_centers": (20, 400, "int"), "width": (0.1, 10, "log"), "ridge": (1e-4, 10, "log")},
 }
-# untuned settings; "rbf" is filled with Track A's defaults when src/rbf.py arrives
-DEFAULTS = {"lvq": {"n_prototypes": 5, "learning_rate": 0.05, "epochs": 20}, "rbf": {}}
+# untuned settings; "rbf" holds Track A's defaults (src/rbf.py)
+DEFAULTS = {"lvq": {"n_prototypes": 5, "learning_rate": 0.05, "epochs": 20},
+            "rbf": {"n_centers": 100, "width": 1.0, "ridge": 1.0}}
 
 
 # ------------------------------------------------------------------ search space, pipeline, fitness

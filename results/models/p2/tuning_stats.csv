@@ -13,3 +13,17 @@ lvq,f1_macro_val_mean,wilcoxon,random,gwo,-0.0017180967944795955,0.193359375,0.3
 lvq,f1_macro_val_mean,wilcoxon,ga,pso,0.0012182975765134274,0.6953125,0.6953125
 lvq,f1_macro_val_mean,wilcoxon,ga,gwo,-0.007959632943244643,0.013671875,0.0546875
 lvq,f1_macro_val_mean,wilcoxon,pso,gwo,-0.007629780597640856,0.00390625,0.0234375
+rbf,fitness,friedman,,,,0.00041548115593381685,
+rbf,fitness,wilcoxon,random,ga,-0.0034351234623410942,0.001953125,0.01171875
+rbf,fitness,wilcoxon,random,pso,-0.00455737295981351,0.001953125,0.01171875
+rbf,fitness,wilcoxon,random,gwo,-0.004443988773756957,0.001953125,0.01171875
+rbf,fitness,wilcoxon,ga,pso,-9.032718337698142e-05,0.6953125,1.0
+rbf,fitness,wilcoxon,ga,gwo,0.0002011736533606423,1.0,1.0
+rbf,fitness,wilcoxon,pso,gwo,0.00019253016129239242,0.6953125,1.0
+rbf,f1_macro_val_mean,friedman,,,,0.9483757589703097,
+rbf,f1_macro_val_mean,wilcoxon,random,ga,-0.00015884268486970887,0.845703125,1.0
+rbf,f1_macro_val_mean,wilcoxon,random,pso,0.00015317199516118318,0.845703125,1.0
+rbf,f1_macro_val_mean,wilcoxon,random,gwo,0.0007534933437948199,0.625,1.0
+rbf,f1_macro_val_mean,wilcoxon,ga,pso,-0.0004631260077972432,1.0,1.0
+rbf,f1_macro_val_mean,wilcoxon,ga,gwo,-0.0003579960592462461,0.76953125,1.0
+rbf,f1_macro_val_mean,wilcoxon,pso,gwo,-0.0005528706648498249,0.845703125,1.0
