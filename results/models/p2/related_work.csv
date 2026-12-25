@@ -1,0 +1,5 @@
+Work,Data,Method,Classes,Reported result
+"Korürek and Doğan, 2010",MIT-BIH arrhythmia database,"RBF network evolved by PSO, 4 morphological features per beat",6 beat types,No score in the abstract; reports a smaller network without loss of performance
+"Übeyli, 2009a",PhysioBank,"ANFIS (four classifiers and a fifth that combines them), Lyapunov exponents",4 beat types,No score in the abstract
+"Übeyli, 2009b",PhysioBank,"Elman recurrent network, eigenvector features",4 beat types,No score in the abstract
+"Liu et al., 2015","MIT-BIH, single lead","LVQ network, Lyapunov exponents",PVC against other beats,"Accuracy 98.90%, sensitivity 90.26%"
