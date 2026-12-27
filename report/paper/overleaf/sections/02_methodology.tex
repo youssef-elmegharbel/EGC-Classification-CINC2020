@@ -1,0 +1,155 @@
+\section{Methodology}\label{sec:method}
+
+Fig.~\ref{fig:pipeline} shows the full pipeline. Everything that learns from data, including imputation, scaling and LDA, is fitted on training records only.
+
+\begin{figure*}[t]\centering
+\resizebox{\textwidth}{!}{%
+\begin{tikzpicture}[font=\small, node distance=5mm and 7mm,
+  b/.style={draw, rounded corners=2pt, align=center, minimum height=11mm, inner sep=4pt, fill=blue!5},
+  g/.style={b, fill=orange!12}, t/.style={b, fill=green!10}, a/.style={-{Latex[length=2mm]}, thick}]
+\node[b] (d) {CinC 2020\\43,101 records};
+\node[b, right=of d] (s) {Single diagnosis,\\6 classes\\6,541 records};
+\node[b, right=of s] (f) {Filter, delineate,\\131 features};
+\node[b, right=of f] (sp) {Stratified split\\80\% / 20\%};
+\node[b, right=of sp] (p) {Impute,\\standardise,\\clip};
+\node[b, above right=3mm and 9mm of p] (c) {59 selected features};
+\node[b, below right=3mm and 9mm of p] (l) {LDA, 5 components};
+\node[g, right=12mm of c] (tune) {RBF and LVQ tuned by random search,\\GA, PSO, GWO (penalised fitness)};
+\node[g, right=12mm of l] (an) {ANFIS, 32 rules; default LVQ;\\clustering (2,000 records, also on PCA)};
+\node[t, right=112mm of p] (e) {5-fold CV, then\\one test score};
+\draw[a] (d)--(s); \draw[a] (s)--(f); \draw[a] (f)--(sp); \draw[a] (sp)--(p);
+\draw[a] (p.east)--(c.west); \draw[a] (p.east)--(l.west); \draw[a] (c)--(tune); \draw[a] (l)--(an);
+\draw[a] (tune.east)-|(e.north); \draw[a] (an.east)-|(e.south);
+\end{tikzpicture}}
+\caption{Overview of the study. The Elman network and the baseline models use all 131 features and are scored with the same protocol. Clusters are scored against the diagnoses and are not part of the test evaluation.}
+\label{fig:pipeline}
+\end{figure*}
+
+\subsection{Dataset}
+
+We use the public training set of the CinC 2020 challenge \cite{perezalday2020challenge}: 43,101 recordings from six databases, one of which is PTB-XL \cite{wagner2020ptbxl}. Each record has 12 leads, the age and sex of the patient, and one or more diagnosis codes. After merging equivalent codes, 19,555 records carry exactly one diagnosis. We keep six diagnoses: normal sinus rhythm (NSR), right bundle branch block (RBBB), atrial fibrillation (AF), first-degree atrioventricular block (IAVB), premature atrial contraction (PAC) and sinus bradycardia (SB). NSR would make up 67\% of this subset, so we randomly reduce it to 2,000 records. The final set has 6,541 records (Table~\ref{tab:classes} and Fig.~\ref{fig:classes}).
+
+\begin{table}[t]\centering
+\caption{Classes of the task. Test is the number of records in the held-out 20\%.}
+\label{tab:classes}
+\begin{tabular}{llrrr}
+\toprule
+Class & Meaning & Records & Share & Test \\
+\midrule
+NSR  & normal sinus rhythm          & 2,000 & 30.6\% & 400 \\
+RBBB & right bundle branch block    & 1,611 & 24.6\% & 322 \\
+AF   & atrial fibrillation          & 1,093 & 16.7\% & 219 \\
+IAVB & first-degree AV block        & 754   & 11.5\% & 151 \\
+PAC  & premature atrial contraction & 627   & 9.6\%  & 126 \\
+SB   & sinus bradycardia            & 456   & 7.0\%  & 91 \\
+\midrule
+Total & & 6,541 & 100\% & 1,309 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure*}[t]\centering
+\includegraphics[width=0.95\textwidth]{01_class_frequencies.png}
+\caption{Class frequencies in the full multi-label data (left), in the single-diagnosis subset with six classes (centre) and after reducing NSR (right).}
+\label{fig:classes}
+\end{figure*}
+
+Two properties of the data matter for reading the results. First, diagnosis and hospital are linked. All 456 SB records come from the Georgia database, most NSR records come from PTB-XL, and most RBBB, IAVB and PAC records come from the CPSC databases. A model can therefore pick up signs of the recording site, a form of shortcut learning that makes internal scores too optimistic \cite{ongly2024shortcut}. Second, the headers contain no patient identifiers, so we cannot group records by patient.
+
+\subsection{Signal processing and features}
+
+Each record is resampled to 500~Hz, band-pass filtered between 0.5 and 40~Hz with a zero-phase third-order Butterworth filter, and cut to the first 10~s. R peaks are detected on lead~II with NeuroKit2 \cite{makowski2021neurokit}, which also locates the P, QRS and T points by wavelet delineation. From these we compute 131 features: 12 rhythm features, 6 intervals, 8 amplitude, shape and energy features for each of the 12 leads, 8 spectral and 7 wavelet features of lead~II, and age and sex. When delineation fails, the feature is left missing and the record is kept. Full delineation succeeded on 99.9\% of records.
+
+Fig.~\ref{fig:features} shows that the features follow the clinical definitions. Heart rate is below 60 beats per minute for most SB records, the PR interval is longest for IAVB, and AF has the most irregular RR intervals and the fewest visible P waves. The plots also show a weak point: the measured QRS duration does not separate RBBB, although a wide QRS defines it. The amplitudes in lead V1 carry this information instead.
+
+\begin{figure*}[t]\centering
+\includegraphics[width=0.85\textwidth]{07b_key_feature_distributions.png}
+\caption{Six key features by class (outliers hidden). Dashed lines mark the clinical limits of 60 beats per minute and 200~ms.}
+\label{fig:features}
+\end{figure*}
+
+\subsection{Splits, preprocessing and input sets}
+
+The records are split into 80\% for training (5,232) and 20\% for testing (1,309), stratified by class. Five stratified folds are defined inside the training part and shared by all models. Missing values are replaced by the training median, features are standardised, and values beyond $\pm5$ standard deviations are clipped. Clipping matters because a few noisy records have extreme values that would otherwise dominate distance-based methods. The baseline models are used without clipping, except on the LDA input.
+
+The models use one of three inputs:
+\begin{itemize}
+\item \textbf{All 131 features.}
+\item \textbf{59 selected features}, chosen by recursive feature elimination \cite{guyon2002rfe} with logistic regression and cross-validation on the training part.
+\item \textbf{LDA}, which projects the 131 features onto the five directions that best separate the six classes. LDA is refitted inside every training fold.
+\end{itemize}
+
+\subsection{RBF network}
+
+The RBF network has one hidden layer of $M$ Gaussian units,
+\begin{equation}
+h_j(\mathbf{x})=\exp\!\Big(-\frac{\lVert\mathbf{x}-\mathbf{c}_j\rVert^2}{2\sigma^2}\Big),\qquad
+z_k(\mathbf{x})=\sum_{j=1}^{M}w_{jk}h_j(\mathbf{x})+b_k ,
+\label{eq:rbf}
+\end{equation}
+and the class with the largest output $z_k$ wins. We follow the two-stage training of Moody and Darken \cite{moody1989fast}. K-means places the centres $\mathbf{c}_j$. All units share the width $\sigma=\gamma\bar d$, where $\bar d$ is the mean distance from a centre to its nearest neighbour and $\gamma$ is a setting. The output weights then have a closed form. With $\mathbf{H}$ the centred hidden activations, $\mathbf{T}$ the centred one-hot targets and $\mathbf{S}$ a diagonal matrix of balanced class weights,
+\begin{equation}
+\mathbf{W}=(\mathbf{H}^{\top}\mathbf{S}\mathbf{H}+\lambda\mathbf{I})^{-1}\mathbf{H}^{\top}\mathbf{S}\mathbf{T}.
+\label{eq:ridge}
+\end{equation}
+The settings are $M$, $\gamma$ and the ridge strength $\lambda$. The defaults are 100, 1 and 1.
+
+\subsection{LVQ network}
+
+LVQ represents each class by $P$ prototypes. They start at the K-means centres of the class. For each training record $\mathbf{x}$, only the nearest prototype $\mathbf{w}$ is updated:
+\begin{equation}
+\mathbf{w}\leftarrow
+\begin{cases}
+\mathbf{w}+\alpha(t)(\mathbf{x}-\mathbf{w}) & \text{if the classes match,}\\
+\mathbf{w}-\alpha(t)(\mathbf{x}-\mathbf{w}) & \text{otherwise.}
+\end{cases}
+\label{eq:lvq}
+\end{equation}
+The step $\alpha(t)$ falls linearly from $\alpha_0$ to zero over $E$ epochs. The settings are $P$, $\alpha_0$ and $E$, with defaults 5, 0.05 and 20. This version (LVQ1) uses the plain Euclidean distance and no class weights.
+
+\subsection{Elman network and baselines}
+
+As a recurrent comparison we train an Elman network \cite{elman1990finding}. It reads the 12 leads as a sequence of 12 steps with 8 features each, and its hidden state is $\mathbf{h}_t=\tanh(\mathbf{W}_{\text{in}}\mathbf{x}_t+\mathbf{W}_{\text{back}}\mathbf{h}_{t-1}+\mathbf{b})$. The other 35 features join before the output layer. We use 32 hidden units, weight decay 0.01 and early stopping.
+
+The baselines are LightGBM \cite{ke2017lightgbm}, a multilayer perceptron (MLP) and logistic regression, each tuned on a small grid over the same five folds. They use scikit-learn \cite{pedregosa2011sklearn} interfaces and are scored with the same code. A random classifier that follows the class shares reaches a macro-F1 of 0.166.
+
+\subsection{Clustering methods}\label{sec:clustmethods}
+
+Clustering uses a stratified subsample of 2,000 training records and two spaces. The first, PCA10, holds the first ten principal components, which keep 66\% of the variance and use no labels. The second, LDA5, holds the five discriminants, fitted on training records outside the subsample. LDA5 uses labels, so clusters found there are not a purely unsupervised result.
+
+\textbf{K-means} \cite{lloyd1982,ikotun2023kmeans} minimises the within-cluster sum of squares
+\begin{equation}
+J=\sum_{k=1}^{K}\sum_{\mathbf{x}_i\in C_k}\lVert\mathbf{x}_i-\boldsymbol{\mu}_k\rVert^2 .
+\label{eq:kmeans}
+\end{equation}
+
+\textbf{Hierarchical clustering} starts with single records and merges the closest pair of clusters. Ward linkage \cite{ward1963} picks the pair $A,B$ whose union increases $J$ least,
+\begin{equation}
+\Delta(A,B)=\frac{|A||B|}{|A|+|B|}\lVert\boldsymbol{\mu}_A-\boldsymbol{\mu}_B\rVert^2 .
+\label{eq:ward}
+\end{equation}
+Average and complete linkage use the mean and the largest pairwise distance.
+
+\textbf{Fuzzy c-means} \cite{bezdek1984fcm} gives each record a membership $u_{ik}$ in every cluster and minimises
+\begin{equation}
+J_m=\sum_{i=1}^{n}\sum_{k=1}^{K}u_{ik}^{m}\lVert\mathbf{x}_i-\mathbf{c}_k\rVert^2,\quad \sum_{k}u_{ik}=1 ,
+\label{eq:fcm}
+\end{equation}
+where a larger $m$ gives softer clusters. The partition coefficient $\frac1n\sum_{i,k}u_{ik}^2$ is 1 for a crisp result and $1/K$ when every record belongs equally to all clusters.
+
+\textbf{The self-organising map (SOM)} \cite{kohonen1990som} moves the best-matching unit $b$ and its grid neighbours toward each record,
+\begin{equation}
+\mathbf{w}_j\leftarrow\mathbf{w}_j+\eta(t)\exp\!\Big(-\frac{\lVert\mathbf{r}_b-\mathbf{r}_j\rVert^2}{2\sigma(t)^2}\Big)(\mathbf{x}-\mathbf{w}_j),
+\label{eq:som}
+\end{equation}
+where $\mathbf{r}_j$ is the grid position of node $j$. We train a $10\times10$ map for 20 epochs and group its nodes into six clusters with Ward linkage.
+
+\textbf{DBSCAN} \cite{ester1996dbscan} grows clusters from points that have at least \textit{minPts} neighbours within a radius $\varepsilon$ and marks the rest as noise. We take $\varepsilon$ from the knee of the $k$-distance curve.
+
+Clusters are scored in two ways. The silhouette \cite{rousseeuw1987silhouette} and the Davies--Bouldin index \cite{davies1979} measure compactness and separation without labels. The adjusted Rand index (ARI) \cite{hubert1985ari,warrens2022ari} and the normalised mutual information (NMI) measure agreement with the diagnoses, where 1 is perfect and values near 0 mean almost no agreement. Many internal indices exist and they do not always agree \cite{todeschini2024cvi}, so we report both kinds and the share of records in the largest cluster.
+
+\subsection{Evaluation protocol}\label{sec:protocol}
+
+The classes are unbalanced, so models are ranked by macro-F1, the mean of the six per-class F1 scores. We also report accuracy, macro precision and recall, and the macro one-vs-rest area under the ROC curve (AUC). Cross-validation scores are means over the five folds. The gap is the training macro-F1 minus the cross-validation (CV) macro-F1, and a model is flagged as overfit when the gap exceeds 0.10.
+
+After all settings were fixed, each model was refitted on the full training part and scored once on the test set. No setting was changed afterwards. The searchers are compared with the Friedman test and, for pairs, the Wilcoxon signed-rank test with Holm correction, paired by seed \cite{demsar2006statistical}. Tuned and default networks are compared on the test records with the exact McNemar test \cite{mcnemar1947note}, also with Holm correction.

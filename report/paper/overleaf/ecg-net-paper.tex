@@ -1,0 +1,31 @@
+% Combined Phase 2 paper. Compile this file (Menu > Main document > ecg-net-paper.tex). Each section is in sections/.
+\documentclass[conference]{IEEEtran}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{graphicx,amsmath,amssymb,booktabs,multirow,xcolor,cite,url}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning}
+\usepackage[hidelinks]{hyperref}
+\graphicspath{{figures/}}
+
+\begin{document}
+
+\title{Overfitting-Aware Metaheuristic Tuning of RBF and LVQ Networks for 12-Lead ECG Classification, with Clustering and Neuro-Fuzzy Analysis}
+
+\author{\IEEEauthorblockN{Malak Abuelgheit (320230004), Nour Ashry (320230018), Youssef Elmegharbel (320230026)}
+\IEEEauthorblockA{AID427 New Trends in Data Science}}
+
+\maketitle
+
+\input{sections/00_abstract}
+\input{sections/01_introduction}
+\input{sections/02_methodology}
+\input{sections/03_proposed_model}
+\input{sections/04_results}
+\input{sections/05_discussion}
+\input{sections/06_conclusion}
+
+\bibliographystyle{IEEEtran}
+\bibliography{refs}
+
+\end{document}

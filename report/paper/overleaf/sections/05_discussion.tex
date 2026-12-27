@@ -1,0 +1,50 @@
+\section{Discussion and Limitations}\label{sec:discussion}
+
+\subsection{Answers to the research questions}
+
+\textbf{Q1: metaheuristics against random search.} The three metaheuristics found settings with a slightly higher fitness, and this was consistent over seeds. It did not lead to better five-fold scores. If we had reported only the search fitness, we would have concluded that metaheuristics are superior, with significant $p$-values. A second partition of the data was enough to change that conclusion. This agrees with the warning that tuning can overfit its own validation folds \cite{cawley2010overfitting,tetko2024overfit} and with the criticism that many metaheuristics are not tested rigorously enough \cite{ma2023performance}. The three metaheuristics also performed alike, as in the comparison by Panichella \cite{panichella2021lda}. That study did find random search to be weaker, on a different problem. Our result holds for three settings and 300 evaluations. Larger spaces may reward a guided search.
+
+\textbf{Q2: the value of tuning.} Tuning matters when the defaults are far from a good region, as for the RBF network, and not when the model itself is the limit, as for LVQ. A plain Euclidean distance cannot ignore weak features, and none of the three settings changes that. The change that helped LVQ was a better input space. In practice this means checking the representation before spending effort on tuning.
+
+\textbf{Q3: the penalty.} The penalty reduced the gap of the RBF network at a small cost in macro-F1. It is easy to add to any search, since the training score is available at almost no extra cost. Its effect was modest here because the networks were not strongly overfitted to begin with. We expect it to matter more for flexible models, but we did not test this.
+
+\textbf{Q4: clusters and rules.} The diagnoses are not natural clusters in this feature space. The six classes are defined by different and partly independent criteria such as rate, rhythm, PR interval and QRS shape, so there is no reason for them to form six separate groups. The classes that clustering confuses are also the ones that the supervised models find hard. ANFIS shows that 32 rules are enough for a score near that of an MLP on the same input, which is a fair price for a model whose decisions can be traced.
+
+\subsection{Comparison with earlier studies}
+
+\begin{table*}[t]\centering
+\caption{Earlier ECG studies with related models. Scores are quoted from the publications and come from different data, classes and units (beats or records), so they cannot be ranked against each other.}
+\label{tab:related}
+\footnotesize\setlength{\tabcolsep}{2.8pt}
+\begin{tabular}{lllll}
+\toprule
+Study & Data & Method & Task & Reported result \\
+\midrule
+Korürek and Doğan \cite{korurek2010ecg} & MIT-BIH & RBF network built with PSO & 6 beat types & smaller network, no loss reported \\
+Mohapatra and Mohanty \cite{mohapatra2021} & MIT-BIH & RBF network, mode decomposition & 4 arrhythmia types & accuracy 95.98\% \\
+Liu \textit{et al.} \cite{liu2015lvq} & MIT-BIH, one lead & LVQ, Lyapunov exponents & PVC or other beats & accuracy 98.90\%, sensitivity 90.26\% \\
+Rafieisangari and Shiri \cite{rafieisangari2024} & MIT-BIH & six ANFIS with thresholds & 6 beat types & accuracy 98.33\%, sensitivity 93.12\% \\
+Santander Baños \textit{et al.} \cite{santander2023} & MIT-BIH & CNN tuned with PSO & 5 classes & test accuracy 97\% \\
+Kahlessenane \textit{et al.} \cite{kahlessenane2026} & MIT-BIH & deep network tuned with PSO & 5 beat classes & accuracy 99.76\%, F1 99.21\% \\
+Chen \textit{et al.} \cite{chen2020detection} & CPSC 2018, 12 leads & CNN and recurrent network & 9 record classes & median F1 0.84 \\
+\midrule
+This work, RBF with PSO & CinC 2020 subset, 12 leads & 59 features, penalised tuning & 6 record classes & accuracy 80.2\%, macro-F1 0.775 \\
+This work, LVQ & same & five LDA components & 6 record classes & accuracy 80.7\%, macro-F1 0.774 \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+Table~\ref{tab:related} places our results next to earlier work. Accuracies above 95\% are common for single beats from the MIT-BIH database. Our scores are lower, but the task is different: we label whole 12-lead recordings from several databases, with one label per record. Accuracy also hides rare classes. In the LVQ study of Liu \textit{et al.}, accuracy is 98.90\% while sensitivity is 90.26\%, which is why we rank by macro-F1. The closest match in setting is the study of Chen \textit{et al.}, which uses 12-lead records and reaches a median F1 of 0.84 with a deep network on a dataset that is one of our sources.
+
+\subsection{Limitations}
+
+\begin{itemize}
+\item \textbf{No patient identifiers.} Records of one patient may be in both the training and the test part, which would make the scores too high.
+\item \textbf{Diagnosis and hospital are linked.} Every SB record comes from one database. Part of the SB score may reflect the recording site and not the rhythm. The test set comes from the same databases as the training set, so the results say nothing about a new hospital.
+\item \textbf{Single diagnoses only.} More than half of the original records carry several diagnoses. Leaving them out makes the task easier than clinical practice.
+\item \textbf{Optimistic CV scores.} The 59 features and the final settings were chosen on the same training records that give the CV scores. The test scores do not have this problem.
+\item \textbf{Bounds of the search space.} Of the 40 winning RBF settings, 19 have a ridge strength below 0.0002, close to the lower limit, and some have nearly 400 centres, the upper limit. Better settings may lie outside. We did not extend the range, because the test set had already been used.
+\item \textbf{One dataset and one budget.} The comparison of searchers covers three settings per network and 300 evaluations on one dataset.
+\item \textbf{Feature quality.} The intervals depend on automatic delineation of one lead, and the measured QRS duration is unreliable for some sources.
+\item \textbf{Clustering setup.} Clustering uses 2,000 records, and the LDA space is built with labels.
+\end{itemize}

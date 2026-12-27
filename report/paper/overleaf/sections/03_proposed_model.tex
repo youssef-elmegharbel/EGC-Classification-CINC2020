@@ -1,0 +1,84 @@
+\section{Proposed Model}\label{sec:model}
+
+The proposed approach has two parts. The main part tunes the RBF and LVQ networks with a fitness that discourages overfitting. The second part is a compact neuro-fuzzy classifier that gives readable rules.
+
+\subsection{Overfitting-aware fitness}
+
+Let $F_{\text{tr}}(\theta)$ and $F_{\text{val}}(\theta)$ be the training and validation macro-F1 of a setting $\theta$, averaged over the folds. The search maximises
+\begin{equation}
+\Phi(\theta)=F_{\text{val}}(\theta)-\beta\max\big(0,\;F_{\text{tr}}(\theta)-F_{\text{val}}(\theta)-\delta\big),
+\label{eq:fitness}
+\end{equation}
+with $\delta=0.05$ and $\beta=0.5$. A gap of up to $\delta$ is free. Beyond that, every extra point of gap costs half a point. For example, a setting with a training score of 0.80 and a validation score of 0.70 has a gap of 0.10 and a fitness of $0.70-0.5\cdot0.05=0.675$. The tolerance is there because some gap is normal. Without it the search would favour models that are simply too weak to fit the training data. Both constants were fixed before the search and were not tuned.
+
+The fitness is computed on a separate three-fold split of the training part, with imputation and scaling refitted in each fold. The best setting of each run is then scored on the shared five folds. This second score uses a different partition of the same records, so it shows whether a gain found by the search survives a change of folds. It is not a fully independent check. That role belongs to the test set.
+
+\subsection{Search space and searchers}
+
+Each candidate is a point $\mathbf{u}\in[0,1]^3$ that is decoded into the three settings of Table~\ref{tab:space}. Settings that span several orders of magnitude use a logarithmic scale.
+
+\begin{table}[t]\centering
+\caption{Search space of the two networks.}
+\label{tab:space}
+\begin{tabular}{llll}
+\toprule
+Network & Setting & Range & Scale \\
+\midrule
+RBF & centres $M$            & 20 to 400      & integer \\
+RBF & width multiplier $\gamma$ & 0.1 to 10   & log \\
+RBF & ridge $\lambda$        & $10^{-4}$ to 10 & log \\
+LVQ & prototypes per class $P$ & 1 to 20      & integer \\
+LVQ & learning rate $\alpha_0$ & 0.005 to 0.3 & log \\
+LVQ & epochs $E$             & 5 to 40        & integer \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\textbf{Random search} draws 20 new uniform points in every round. It is the control: a metaheuristic is worth using only if it does better at the same cost.
+
+\textbf{GA} \cite{whitley1994ga,katoch2021ga} picks parents in tournaments of three, blends them gene by gene with probability 0.9, and adds Gaussian noise ($\sigma=0.1$) to each gene with probability 0.2. The best candidate always survives.
+
+\textbf{PSO} \cite{kennedy1995pso,gad2022pso,shami2022pso} moves each particle $\mathbf{x}_i$ with velocity
+\begin{equation}
+\mathbf{v}_i\leftarrow\omega\mathbf{v}_i+c_1\mathbf{r}_1\odot(\mathbf{p}_i-\mathbf{x}_i)+c_2\mathbf{r}_2\odot(\mathbf{g}-\mathbf{x}_i),
+\label{eq:pso}
+\end{equation}
+where $\mathbf{p}_i$ is the best point of the particle, $\mathbf{g}$ the best point of the swarm, and $\mathbf{r}_1,\mathbf{r}_2$ are uniform random vectors. We use $c_1=c_2=1.5$, let $\omega$ fall from 0.9 to 0.4, and limit each velocity component to 0.2.
+
+\textbf{GWO} \cite{mirjalili2014gwo,makhadmeh2024} moves each candidate to the mean of three points suggested by the three best solutions $\mathbf{l}_1,\mathbf{l}_2,\mathbf{l}_3$ found so far,
+\begin{equation}
+\mathbf{x}\leftarrow\frac13\sum_{q=1}^{3}\big(\mathbf{l}_q-\mathbf{A}_q\odot|\mathbf{C}_q\odot\mathbf{l}_q-\mathbf{x}|\big),
+\label{eq:gwo}
+\end{equation}
+with $\mathbf{A}_q$ uniform in $[-a,a]$, $\mathbf{C}_q$ uniform in $[0,2]$, and $a$ falling from 2 toward 0.
+
+All moves are clipped to the unit cube. Every run uses exactly 300 evaluations (20 candidates for 15 rounds). For a given seed, all four searchers start from the same 20 candidates, so differences come from the search rule and not from a lucky start. Each search is repeated with ten seeds. For the ablation, PSO is repeated with the same seeds and $\beta=0$. In total this gives 100 runs and 30,000 evaluations. The steps are listed in Table~\ref{tab:algo}.
+
+\begin{table}[t]\centering
+\caption{Tuning procedure for one network, one searcher and one seed.}
+\label{tab:algo}
+\begin{tabular}{rp{0.84\linewidth}}
+\toprule
+1 & Draw 20 points in $[0,1]^3$ with the shared seed. \\
+2 & Decode each point into settings $\theta$ and train the network on each of the three inner folds. \\
+3 & Compute $F_{\text{tr}}$, $F_{\text{val}}$ and the fitness $\Phi(\theta)$ of Eq.~(\ref{eq:fitness}). \\
+4 & Let the searcher propose 20 new points. Repeat steps 2--4 until 300 evaluations are used. \\
+5 & Score the setting with the best $\Phi$ on the shared five folds. \\
+\midrule
+6 & Over ten seeds, keep the setting with the best five-fold macro-F1. Refit it on the training part and score it once on the test set. \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{ANFIS on LDA components}\label{sec:anfis}
+
+ANFIS \cite{jang1993anfis} learns fuzzy IF--THEN rules by gradient descent. We use the first-order Takagi--Sugeno form \cite{takagi1985}, in which each rule has its own linear model. For an input with $D$ components it computes
+\begin{align}
+\mu_{ij}(x_i)&=\exp\!\Big(-\frac{(x_i-c_{ij})^2}{2s_{ij}^2}\Big),\label{eq:mf}\\
+\bar w_r&=\frac{w_r}{\sum_q w_q},\quad w_r=\prod_{i=1}^{D}\mu_{i,j_r(i)}(x_i),\label{eq:rule}\\
+\mathbf{f}_r(\mathbf{x})&=\mathbf{A}_r\mathbf{x}+\mathbf{b}_r,\label{eq:cons}\\
+P(y\mid\mathbf{x})&=\operatorname{softmax}\Big(\sum_{r=1}^{R}\bar w_r\,\mathbf{f}_r(\mathbf{x})\Big).\label{eq:out}
+\end{align}
+Eq.~(\ref{eq:mf}) says how well input $i$ fits the term $j$, for example ``low'' or ``high''. Eq.~(\ref{eq:rule}) gives the normalised strength of rule $r$, Eq.~(\ref{eq:cons}) its linear output for the six classes, and Eq.~(\ref{eq:out}) combines all rules into class probabilities.
+
+With $T$ terms per input there are $T^D$ rules. Two terms on the 59 selected features would need $2^{59}$ rules, so ANFIS runs on the five LDA components. This gives $2^5=32$ rules and 1,172 parameters. The network is written in PyTorch \cite{paszke2019pytorch} and trained with Adam (learning rate 0.01, weight decay $10^{-4}$, batch size 256) on class-weighted cross-entropy. Training stops when the loss on 15\% of the training fold has not improved for 25 epochs, and the best weights are restored. The term centres start at the 1/3 and 2/3 quantiles of each input.

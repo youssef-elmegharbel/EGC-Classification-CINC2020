@@ -1,0 +1,314 @@
+\section{Experimental Results}\label{sec:results}
+
+We start with the structure of the data, then look at each setting alone, the tuning experiments, the penalty, and finally the test set.
+
+\subsection{Do the diagnoses form clusters?}
+
+\begin{table*}[t]\centering
+\caption{Clustering of 2,000 training records. Largest = share of records in the biggest cluster, Silh.\ = silhouette, DB = Davies--Bouldin (lower is better). DBSCAN uses $\varepsilon$ at the knee of the $k$-distance curve with \textit{minPts}~=~10. The best ARI in each space is in bold.}
+\label{tab:clust}
+\begin{tabular}{llrrrrrrrrrrrr}
+\toprule
+& & \multicolumn{6}{c}{PCA10 (no labels)} & \multicolumn{6}{c}{LDA5 (space built with labels)} \\
+\cmidrule(lr){3-8}\cmidrule(lr){9-14}
+Method & Setting & Clusters & Largest & Silh. & DB & ARI & NMI & Clusters & Largest & Silh. & DB & ARI & NMI \\
+\midrule
+K-means       & $K=6$    & 6 & 21\% & 0.10    & 1.98 & 0.20 & 0.24 & 6 & 28\%  & 0.30 & 1.14 & 0.56 & 0.53 \\
+Hierarchical  & Ward     & 6 & 29\% & 0.05    & 2.38 & 0.24 & 0.28 & 6 & 41\%  & 0.26 & 1.20 & 0.49 & 0.49 \\
+Hierarchical  & average  & 6 & 99\% & 0.36    & 1.10 & 0.00 & 0.01 & 6 & 100\% & 0.42 & 0.47 & 0.00 & 0.01 \\
+Hierarchical  & complete & 6 & 89\% & 0.06    & 1.60 & 0.02 & 0.05 & 6 & 74\%  & 0.29 & 0.80 & 0.21 & 0.32 \\
+Fuzzy c-means & $m=1.5$  & 6 & 38\% & $-0.05$ & 2.71 & \textbf{0.26} & 0.27 & 6 & 26\%  & 0.29 & 1.15 & 0.53 & 0.52 \\
+Fuzzy c-means & $m=2.0$  & 4 & 53\% & 0.05    & 3.01 & 0.12 & 0.12 & 6 & 21\%  & 0.27 & 1.20 & 0.49 & 0.51 \\
+Fuzzy c-means & $m=2.5$  & 6 & 49\% & $-0.03$ & 3.53 & 0.14 & 0.14 & 4 & 38\%  & 0.27 & 1.56 & 0.51 & 0.50 \\
+SOM $10\times10$ & 6 groups & 6 & 22\% & 0.06 & 2.28 & 0.19 & 0.22 & 6 & 30\%  & 0.28 & 1.14 & \textbf{0.58} & 0.52 \\
+DBSCAN        & knee $\varepsilon$ & 1 & 100\% & -- & -- & 0.00 & 0.01 & 1 & 100\% & -- & -- & 0.00 & 0.01 \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+Table~\ref{tab:clust} gives a clear answer for the unsupervised space: they do not. The best ARI on PCA10 is 0.26. In the LDA space the same methods reach 0.49 to 0.58, with the SOM first and K-means close behind. The algorithms did not change, only the space did, so the improvement comes from the labels that LDA used. Fig.~\ref{fig:ari} shows how consistent this effect is across the centre-based methods.
+
+\begin{figure}[t]\centering
+\includegraphics[width=\linewidth]{47_clustering_ari_summary.png}
+\caption{Agreement between clusters and diagnoses (ARI) for every method in both spaces.}
+\label{fig:ari}
+\end{figure}
+
+\textbf{Number of clusters.} Fig.~\ref{fig:kmeans} shows no sharp elbow, and the silhouette is highest at $K=2$ in both spaces. Only the ARI on LDA5 peaks at $K=6$, and the ARI needs the labels. Without them, nothing in the data points to six groups. We use $K=6$ to match the number of diagnoses.
+
+\begin{figure*}[t]\centering
+\includegraphics[width=0.85\textwidth]{40_kmeans_elbow_silhouette.png}
+\caption{K-means for $K=2$ to 10 in both spaces: inertia, silhouette and, as a check only, ARI.}
+\label{fig:kmeans}
+\end{figure*}
+
+\textbf{A high silhouette can hide a useless result.} Average linkage has the best silhouette in both spaces (0.36 and 0.42) and an ARI of zero. It puts 99 to 100\% of the records into one cluster and spends the other five on a few outliers. Those outliers are far from everything else, which is what the silhouette rewards. Ward linkage avoids this and gives balanced clusters (Fig.~\ref{fig:dendro}).
+
+\begin{figure}[t]\centering
+\includegraphics[width=\linewidth]{41_hierarchical_dendrogram.png}
+\caption{Ward dendrograms (last 30 merges). The cut leaves six clusters.}
+\label{fig:dendro}
+\end{figure}
+
+\textbf{Fuzzy memberships show where classes overlap.} On PCA10 the partition coefficient equals $1/6$ for $m\ge2$, so every record belongs equally to every cluster and the centres have collapsed to the mean. On LDA5 it falls from 0.66 at $m=1.5$ to 0.21 at $m=2.5$. Among the 200 most ambiguous records on LDA5 (Fig.~\ref{fig:fcm}), IAVB makes up 23.5\% and PAC 21.5\%, about twice their share of the data. These two classes are also the hardest for the classifiers in Section~\ref{sec:perclass}.
+
+\begin{figure*}[t]\centering
+\includegraphics[width=0.9\textwidth]{42_fcm_memberships.png}
+\caption{Fuzzy c-means on LDA5: memberships for $m=2$, highest membership per record for three values of $m$, and classes of the 200 most ambiguous records.}
+\label{fig:fcm}
+\end{figure*}
+
+\textbf{The SOM gives a readable map.} On LDA5 the nodes form regions for AF, RBBB, IAVB and NSR, while SB and PAC fall in mixed areas (Fig.~\ref{fig:som}). The quantisation error is 1.24 and the topographic error 0.15.
+
+\begin{figure}[t]\centering
+\includegraphics[width=\linewidth]{43_som_umatrix_classmap.png}
+\caption{SOM on LDA5: distances between neighbouring nodes, records per node, and majority class per node.}
+\label{fig:som}
+\end{figure}
+
+\textbf{DBSCAN finds one cluster.} At the knee of the $k$-distance curve (Fig.~\ref{fig:dbscan}) it returns a single cluster and 1 to 3\% noise in every setting. The best result over all tested radii is an ARI of 0.21, with 23\% of the records marked as noise. DBSCAN needs sparse gaps between dense groups, and the diagnoses overlap without such gaps.
+
+\begin{figure}[t]\centering
+\includegraphics[width=\linewidth]{44_dbscan_kdistance.png}
+\caption{Sorted $k$-distance curves and the knees used as $\varepsilon$ for \textit{minPts} = 5, 10 and 20.}
+\label{fig:dbscan}
+\end{figure}
+
+Fig.~\ref{fig:beforeafter} summarises these results on one map. K-means, fuzzy c-means and the SOM recover the outer AF and RBBB regions. The other classes share the centre, where the cluster borders and the class borders disagree. Average linkage and DBSCAN paint almost everything in one colour.
+
+\begin{figure*}[t]\centering
+\includegraphics[width=0.9\textwidth]{p_before_after.png}
+\caption{Diagnoses and clusters found on LDA5, drawn on the same t-SNE map \cite{vandermaaten2008tsne}. Each cluster takes the colour of the class it matches best (one-to-one).}
+\label{fig:beforeafter}
+\end{figure*}
+
+\subsection{Effect of single settings}
+
+Fig.~\ref{fig:settings} changes one setting at a time and keeps the others at their defaults, on the 59 selected features. For the RBF network, more centres help over the whole range: the CV macro-F1 rises from 0.632 with 20 centres to 0.743 with 400, and the gap stays small. The width is critical. At $\gamma=0.1$ the score drops to 0.044, because a new record activates almost no unit. At $\gamma=10$ it is 0.576, because all units respond alike.
+
+For LVQ, extra prototypes only help on the training folds. From 1 to 20 prototypes per class, the training score rises from 0.711 to 0.811 while the CV score goes from 0.704 to 0.692. A learning rate of 0.3 breaks the model (0.058), because prototypes that are pushed away from other classes leave the data.
+
+\begin{figure*}[t]\centering
+\includegraphics[width=0.95\textwidth]{p_settings.png}
+\caption{Training and five-fold CV macro-F1 when one setting changes and the others keep their defaults (59 features). Bars show the standard deviation over folds.}
+\label{fig:settings}
+\end{figure*}
+
+\subsection{Comparison of the searchers (Q1)}
+
+\begin{table}[t]\centering
+\caption{Best setting of each run, mean $\pm$ standard deviation over ten seeds. The fitness uses the three search folds and the CV score the shared five folds.}
+\label{tab:searchers}
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{llccc}
+\toprule
+Network & Searcher & Fitness & CV macro-F1 & Gap \\
+\midrule
+RBF & Random & 0.7727 $\pm$ 0.0020 & 0.7721 $\pm$ 0.0019 & 0.043 \\
+RBF & GA     & 0.7766 $\pm$ 0.0014 & 0.7722 $\pm$ 0.0012 & 0.043 \\
+RBF & PSO    & 0.7770 $\pm$ 0.0011 & 0.7720 $\pm$ 0.0026 & 0.042 \\
+RBF & GWO    & 0.7768 $\pm$ 0.0007 & 0.7720 $\pm$ 0.0016 & 0.045 \\
+\midrule
+LVQ & Random & 0.7036 $\pm$ 0.0006 & 0.7030 $\pm$ 0.0013 & 0.016 \\
+LVQ & GA     & 0.7063 $\pm$ 0.0009 & 0.6979 $\pm$ 0.0046 & 0.026 \\
+LVQ & PSO    & 0.7062 $\pm$ 0.0009 & 0.6977 $\pm$ 0.0031 & 0.024 \\
+LVQ & GWO    & 0.7070 $\pm$ 0.0017 & 0.7045 $\pm$ 0.0031 & 0.010 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure*}[t]\centering
+\includegraphics[width=0.88\textwidth]{p_convergence.png}
+\caption{Best fitness so far against the number of evaluations: median over ten seeds, shaded between the quartiles. The vertical axes are cut to show the differences.}
+\label{fig:conv}
+\end{figure*}
+
+On the fitness that they optimise, the metaheuristics win. All three beat random search for both networks (Holm-corrected $p=0.012$ for every pair), and no metaheuristic differs significantly from another. The margin is small, though: 0.003 to 0.004 (Table~\ref{tab:searchers}). Fig.~\ref{fig:conv} shows that all four searchers climb quickly in the first 50 evaluations, after which random search flattens a little earlier.
+
+On the shared five folds, the advantage is gone. For the RBF network all four searchers average 0.772 (Friedman $p=0.95$). For LVQ the Friedman test is significant ($p=0.003$), but not in favour of the metaheuristics as a group. Random search is better than PSO ($p=0.029$), the difference to GA is not significant ($p=0.082$), and GWO is not significantly better than random search ($p=0.39$). GWO does beat PSO ($p=0.023$). Fig.~\ref{fig:seeds} shows the spread over seeds.
+
+\begin{figure*}[t]\centering
+\includegraphics[width=0.8\textwidth]{p_seeds.png}
+\caption{Five-fold CV macro-F1 of the ten winning settings per searcher. The scales of the two panels differ and are narrow.}
+\label{fig:seeds}
+\end{figure*}
+
+The likely explanation is that the extra 0.003 fits details of the three search folds. With only three settings, 300 random points already cover the space well, so there is little left to find.
+
+\subsection{Effect of the penalty (Q3)}
+
+\begin{table}[t]\centering
+\caption{PSO without and with the overfitting penalty: means over ten seeds and Wilcoxon $p$-values (paired by seed, not corrected).}
+\label{tab:ablation}
+\begin{tabular}{lcccccc}
+\toprule
+& \multicolumn{3}{c}{CV macro-F1} & \multicolumn{3}{c}{Gap} \\
+\cmidrule(lr){2-4}\cmidrule(lr){5-7}
+Network & without & with & $p$ & without & with & $p$ \\
+\midrule
+RBF & 0.775 & 0.772 & 0.049 & 0.051 & 0.042 & 0.004 \\
+LVQ & 0.696 & 0.698 & 0.297 & 0.051 & 0.024 & 0.078 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure*}[t]\centering
+\includegraphics[width=0.8\textwidth]{p_ablation.png}
+\caption{PSO with and without the penalty over ten seeds. The dotted line marks the tolerance $\delta=0.05$.}
+\label{fig:ablation}
+\end{figure*}
+
+For the RBF network the penalty does its job (Table~\ref{tab:ablation} and Fig.~\ref{fig:ablation}). The gap falls from 0.051 to 0.042, and the cost is 0.003 in macro-F1. For LVQ the mean gap is halved with no loss, but the runs without the penalty vary so much that ten seeds do not make this significant. No RBF winner exceeded the overfitting limit of 0.10 even without the penalty. On this data, the penalty is therefore a safeguard and not a necessity.
+
+\subsection{What tuning gains (Q2)}
+
+\begin{table*}[t]\centering
+\caption{Default and tuned networks on the 59 selected features. Each tuned row is the best of ten seeds by CV macro-F1. The McNemar columns count test records that only one of the two networks (tuned or default) classifies correctly.}
+\label{tab:gain}
+\begin{tabular}{lllccccc}
+\toprule
+& & & & & \multicolumn{3}{c}{McNemar test against default} \\
+\cmidrule(lr){6-8}
+Network & Tuned by & Setting & CV macro-F1 & Test macro-F1 & only tuned & only default & Holm $p$ \\
+\midrule
+RBF & default & 100 centres, $\gamma=1$, $\lambda=1$ & 0.712 & 0.699 & -- & -- & -- \\
+RBF & Random  & 397 centres, $\gamma=2.83$, $\lambda=0.00011$ & 0.775 & 0.772 & 122 & 41 & $<0.001$ \\
+RBF & GA      & 353 centres, $\gamma=2.63$, $\lambda=0.00010$ & 0.775 & 0.773 & 120 & 38 & $<0.001$ \\
+RBF & PSO     & 354 centres, $\gamma=2.62$, $\lambda=0.00018$ & \textbf{0.777} & 0.775 & 124 & 40 & $<0.001$ \\
+RBF & GWO     & 345 centres, $\gamma=2.40$, $\lambda=0.00016$ & 0.774 & \textbf{0.778} & 121 & 35 & $<0.001$ \\
+\midrule
+LVQ & default & 5 per class, $\alpha_0=0.050$, 20 epochs & 0.694 & 0.671 & -- & -- & -- \\
+LVQ & Random  & 1 per class, $\alpha_0=0.005$, 11 epochs & 0.706 & 0.691 & 81 & 71 & 0.99 \\
+LVQ & GA      & 1 per class, $\alpha_0=0.028$, 15 epochs & 0.704 & \textbf{0.695} & 81 & 66 & 0.99 \\
+LVQ & PSO     & 1 per class, $\alpha_0=0.005$, 18 epochs & 0.703 & 0.695 & 82 & 68 & 0.99 \\
+LVQ & GWO     & 1 per class, $\alpha_0=0.008$, 5 epochs  & \textbf{0.708} & 0.691 & 83 & 73 & 0.99 \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+Tuning changes the RBF network a lot (Table~\ref{tab:gain}). With PSO the CV macro-F1 rises from 0.712 to 0.777 and the test macro-F1 from 0.699 to 0.775. The tuned network corrects 124 test records that the default gets wrong and loses 40. All searchers agree on the kind of network: about 350 to 400 centres, a width of 2.4 to 2.8 times the centre spacing, and almost no ridge penalty. The settings have to be tuned together. Raising only the number of centres to 400 gives 0.743 in CV.
+
+LVQ gains little. All searchers chose a single prototype per class, and none of the tuned networks differs significantly from the default. The input matters far more. With default settings, moving from the 59 features to the five LDA components raises the CV macro-F1 from 0.694 to 0.765. LVQ gives every feature the same weight in its distance, so weak features add noise. LDA has already removed most of it.
+
+\subsection{Test results of all models}
+
+\begin{table*}[t]\centering
+\caption{Test set (1,309 records), each model scored once. Precision, recall, F1 and AUC are macro averages. The gap is training minus CV macro-F1. $\dagger$ marks baseline models. Rows are sorted by test macro-F1.}
+\label{tab:test}
+\begin{tabular}{llcccccccc}
+\toprule
+Model & Input & Accuracy & Error rate & Precision & Recall & Macro-F1 & AUC & CV macro-F1 & Gap \\
+\midrule
+LightGBM$\dagger$ & all 131 & \textbf{0.832} & 0.168 & 0.801 & 0.808 & \textbf{0.803} & 0.970 & 0.796 & 0.184 \\
+MLP$\dagger$      & all 131 & 0.821 & 0.179 & 0.791 & 0.785 & 0.785 & 0.962 & 0.764 & 0.112 \\
+RBF, GWO          & 59      & 0.804 & 0.196 & 0.765 & 0.804 & 0.778 & 0.961 & 0.774 & 0.043 \\
+RBF, PSO          & 59      & 0.802 & 0.198 & 0.762 & 0.802 & 0.775 & 0.961 & 0.777 & 0.039 \\
+LVQ, default      & LDA (5) & 0.807 & 0.193 & 0.776 & 0.776 & 0.774 & 0.950 & 0.765 & 0.041 \\
+RBF, GA           & 59      & 0.801 & 0.199 & 0.761 & 0.799 & 0.773 & 0.961 & 0.775 & 0.043 \\
+RBF, random search & 59     & 0.800 & 0.200 & 0.759 & 0.800 & 0.772 & 0.960 & 0.775 & 0.045 \\
+Logistic regression$\dagger$ & all 131 & 0.803 & 0.197 & 0.759 & 0.789 & 0.771 & 0.959 & 0.762 & 0.071 \\
+MLP$\dagger$      & 59      & 0.809 & 0.191 & 0.773 & 0.769 & 0.769 & 0.961 & 0.776 & 0.102 \\
+ANFIS             & LDA (5) & 0.792 & 0.208 & 0.750 & 0.789 & 0.761 & 0.954 & 0.756 & 0.038 \\
+Elman             & all 131 & 0.762 & 0.238 & 0.718 & 0.757 & 0.729 & 0.945 & 0.738 & 0.013 \\
+RBF, default      & 59      & 0.738 & 0.262 & 0.691 & 0.730 & 0.699 & 0.937 & 0.712 & 0.011 \\
+LVQ, PSO          & 59      & 0.736 & 0.264 & 0.701 & 0.700 & 0.695 & 0.914 & 0.703 & 0.011 \\
+LVQ, default      & 59      & 0.726 & 0.274 & 0.683 & 0.667 & 0.671 & 0.905 & 0.694 & 0.045 \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+Table~\ref{tab:test} compares all model families. Our main model is the RBF network tuned with PSO, because it has the best CV score of the networks studied here. GWO gives a slightly higher test score, but choosing it for that reason would turn the test set into a tuning set.
+
+Three points stand out. First, LightGBM on all features is the most accurate model (macro-F1 0.803). Second, the tuned RBF network (0.775) is level with the MLP on the same 59 features (0.769), and its gap is less than half as large (0.039 against 0.102). Third, LVQ on five LDA components reaches 0.774 with only 30 prototypes, which makes it the simplest of the competitive models. We ran no significance test between model families, so small differences in this table should not be read as a ranking.
+
+The CV scores were a fair guide: every test score of our networks is within 0.023 of its CV score. None of the networks is flagged as overfit, while LightGBM and both MLPs exceed the 0.10 limit. This does not make them worse on new records, since they also have good test scores, but it does mean that their training scores say little.
+
+The Elman network scores 0.729, below the feedforward MLP. The steps of its sequence are leads, not moments in time, so recurrence has little to work with here. The two models also differ in size and class weighting, so this is not a clean test of the recurrent connection.
+
+\subsection{Results by class}\label{sec:perclass}
+
+\begin{table}[t]\centering
+\caption{F1 per class on the test set.}
+\label{tab:perclass}
+\setlength{\tabcolsep}{4.5pt}
+\begin{tabular}{lccccc}
+\toprule
+Class & LightGBM & RBF, PSO & LVQ & ANFIS & Elman \\
+      & (131) & (59) & (LDA) & (LDA) & (131) \\
+\midrule
+NSR  & 0.855 & 0.827 & 0.838 & 0.812 & 0.772 \\
+RBBB & 0.884 & 0.856 & 0.851 & 0.861 & 0.856 \\
+AF   & 0.909 & 0.907 & 0.892 & 0.886 & 0.863 \\
+IAVB & 0.701 & 0.665 & 0.696 & 0.680 & 0.638 \\
+PAC  & 0.687 & 0.685 & 0.684 & 0.661 & 0.591 \\
+SB   & 0.780 & 0.711 & 0.680 & 0.667 & 0.655 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure*}[t]\centering
+\includegraphics[width=0.85\textwidth]{p_confusion.png}
+\caption{Test confusion matrices. Each cell gives the number of records and the share of the true class.}
+\label{fig:cm}
+\end{figure*}
+
+AF and RBBB are the easiest classes for every model (Table~\ref{tab:perclass}). AF is irregular over the whole record, and RBBB changes the amplitudes in V1. IAVB, PAC and SB are harder. PAC is often a few early beats in an otherwise normal record, and features averaged over 10~s hide them. The RBF network sends 12 of 126 PAC records to NSR and 11 to IAVB (Fig.~\ref{fig:cm}). Frequent early beats can also look like AF, a known difficulty \cite{bashar2021density}. IAVB differs from NSR mainly in the PR interval, which depends on finding the start of a small P wave.
+
+The two networks make different kinds of errors. The RBF network uses class weights and finds 89\% of SB records, but it also labels 34 NSR records as SB. LVQ has no class weights: it finds 73\% of SB records and makes 21 such errors. The class weights are the likely reason, although we did not test this separately.
+
+Fig.~\ref{fig:roc} shows that the ranking of records is good for all classes. The AUC of the tuned RBF network ranges from 0.927 for PAC to 0.981 for AF.
+
+\begin{figure}[t]\centering
+\includegraphics[width=0.8\linewidth]{57b_roc_test_rbf-pso.png}
+\caption{One-vs-rest ROC curves of the RBF network tuned with PSO on the test set.}
+\label{fig:roc}
+\end{figure}
+
+\subsection{ANFIS and its rules}
+
+\begin{table}[t]\centering
+\caption{ANFIS and two baselines on the same five LDA components (five-fold CV).}
+\label{tab:anfis}
+\begin{tabular}{lcccc}
+\toprule
+Model & Rules & CV macro-F1 & Training & AUC \\
+\midrule
+ANFIS, 2 terms & 32  & 0.756 $\pm$ 0.012 & 0.794 & 0.951 \\
+ANFIS, 3 terms & 243 & 0.744 $\pm$ 0.005 & 0.802 & 0.944 \\
+Logistic regression & -- & 0.763 & 0.792 & -- \\
+MLP            & -- & 0.768 & 0.802 & -- \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+ANFIS with 32 rules comes close to logistic regression and the MLP on the same input (Table~\ref{tab:anfis}). Three terms per input give 243 rules and 8,778 parameters but a lower CV score, so the extra rules are not worth their cost. Training stops early and the learned terms still overlap in a way that can be read as ``low'' and ``high'' (Fig.~\ref{fig:anfistrain}).
+
+\begin{figure*}[t]\centering
+\includegraphics[width=0.95\textwidth]{48_anfis_training_mfs.png}
+\caption{ANFIS training with early stopping, and the learned ``low'' and ``high'' terms on each LDA component.}
+\label{fig:anfistrain}
+\end{figure*}
+
+Fig.~\ref{fig:rules} lists the rules that cover the most records. Three examples, with the probability that each rule gives at its own centre:
+\begin{itemize}
+\item IF all five components are low THEN AF (0.73).
+\item IF LD1 and LD2 are high and the others low THEN RBBB (0.70).
+\item IF LD1 and LD3 are high and the others low THEN IAVB (0.74).
+\end{itemize}
+Six rules, one for each diagnosis, cover about half of the records. The widest rule covers 20\% and points to NSR with a probability of only 0.41. This fits the clustering result: normal records sit in the crowded centre of the space. The components themselves are mixtures. LD1 and LD2 depend mostly on the energy in leads aVL and I and on low-frequency spectral power, and LD5 on RR variability. A clinician would need this extra step to interpret a rule.
+
+\begin{figure*}[t]\centering
+\includegraphics[width=0.7\textwidth]{49_anfis_rules.png}
+\caption{The 12 ANFIS rules with the highest coverage and the class each one favours.}
+\label{fig:rules}
+\end{figure*}
+
+\subsection{Learning curves}
+
+Fig.~\ref{fig:learning} shows what limits each model. For the default RBF network, the training and CV scores almost meet (0.720 and 0.708 at the full size). More data would not help it much, but more centres do, as tuning confirmed. For ANFIS the CV score rises from 0.692 to 0.753 as records are added. LVQ and the Elman network are also still rising slightly, so these models could gain a little from more data.
+
+\begin{figure*}[t]\centering
+\includegraphics[width=0.95\textwidth]{p_learning.png}
+\caption{Learning curves: training and five-fold CV macro-F1 against the number of training records. Bars show the standard deviation over folds.}
+\label{fig:learning}
+\end{figure*}

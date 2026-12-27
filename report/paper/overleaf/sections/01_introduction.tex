@@ -1,0 +1,39 @@
+\section{Introduction}\label{sec:intro}
+
+The 12-lead electrocardiogram (ECG) is a cheap, fast and non-invasive test, and it is the usual starting point for finding rhythm and conduction disorders. Reading it takes training, and experts are scarce in many places \cite{ayano2022interpretable}. Automatic classification can help with triage and offer a second opinion. The public data released for the PhysioNet/Computing in Cardiology (CinC) Challenge 2020 \cite{perezalday2020challenge} made it possible to study this task on recordings from several hospitals instead of a single source.
+
+Most recent work uses deep networks on the raw signal \cite{ebrahimi2020review,ansari2023review,somani2021review}. These models perform well when they have a lot of data, but they are hard to inspect, and the lack of transparency is a known obstacle to clinical trust \cite{ayano2022interpretable}. Smaller models on hand-crafted features remain a reasonable choice when the dataset has thousands and not millions of records and when each input should have a clinical meaning.
+
+This paper looks at two such models. A radial basis function (RBF) network \cite{moody1989fast} classifies a record by its distance to a set of centres. A learning vector quantisation (LVQ) network, from the same family as the self-organising map \cite{kohonen1990som}, classifies it by its nearest labelled prototype. Both train quickly, and both depend on a few settings: the number of units, the width of each unit and the regularisation for the RBF network, and the number of prototypes, the learning rate and the number of epochs for LVQ. A poor choice can ruin either model, so the settings need a proper search.
+
+\subsection{Related work}\label{sec:related}
+
+\textbf{ECG classification.} Deep models lead on large datasets. Ribeiro \textit{et al.} \cite{ribeiro2020automatic} trained a residual network on more than two million exams and reported F1 scores above 80\% for six abnormalities. Hannun \textit{et al.} \cite{hannun2019cardiologist} trained a deep network on single-lead ambulatory recordings. Convolutional networks were strongest in the PTB-XL benchmark \cite{strodthoff2021ptbxl,wagner2020ptbxl}, and other studies on the same data or on 12-lead records added entropy features \cite{smigiel2021ecg} or lead-specific branches \cite{zhang2021mlbf}. A convolutional and recurrent model won the China Physiological Signal Challenge 2018 with a median F1 of 0.84 over nine classes \cite{chen2020detection}, and recurrent layers have also been used to segment rhythms over time \cite{pokaprakarn2022}. Hand-crafted features are still useful: the winning entry of the CinC 2020 challenge combined them with a transformer \cite{natarajan2020wide}, and engineered features with classical or stacked learners are still being studied \cite{montenegro2022,jahangir2025}. For tabular inputs in general, tree ensembles remain a strong baseline that neural models do not reliably beat \cite{borisov2022tabular}.
+
+\textbf{RBF, LVQ and neuro-fuzzy models on ECG.} Korürek and Doğan \cite{korurek2010ecg} used particle swarm optimisation (PSO) to build an RBF network for six beat types. Later RBF studies used features from empirical mode decomposition \cite{mohapatra2021} or a genetic algorithm to select inputs \cite{sathishkumar2023}. Liu \textit{et al.} \cite{liu2015lvq} detected premature ventricular beats with an LVQ network. Outside ECG, LVQ is valued as an interpretable classifier \cite{kaden2022lvq}, has been combined with bagged trees on electroencephalography \cite{nilashi2023} and with linear discriminant analysis (LDA) on images \cite{mutasar2025}. The adaptive neuro-fuzzy inference system (ANFIS) \cite{jang1993anfis} was applied to beats by Übeyli \cite{ubeyli2009anfis}, who also studied recurrent networks \cite{ubeyli2009rnn}, and more recently by Rafieisangari and Shiri \cite{rafieisangari2024}, who used one ANFIS per beat type. A related study used it for cardiovascular risk factors \cite{taylan2023}. Reviews of fuzzy systems name readable rules as their main strength and the growth in the number of rules as a main weakness \cite{varshney2023,gu2023autonomous}. Most ECG studies in this group label single beats from the MIT-BIH database or similar records, and not whole 12-lead recordings from several sources.
+
+\textbf{Clustering of ECG.} Labels are expensive, which motivates unsupervised analysis \cite{nezamabadi2023unsupervised}. Lagerholm \textit{et al.} \cite{lagerholm2000som} grouped beats with a self-organising map, and Kumar \textit{et al.} \cite{kumar2023fuzzclustnet} coupled fuzzy clustering with a convolutional network.
+
+\textbf{Metaheuristic tuning.} Hyperparameter optimisation is now a field of its own \cite{bischl2023hpo,franceschi2025hpo,yang2020hpo}. Random search is a simple and strong baseline when only some settings matter \cite{bergstra2012random}. In ECG work, PSO has tuned convolutional \cite{santander2023} and fully connected networks \cite{kahlessenane2026}, and another metaheuristic has tuned four classical classifiers \cite{hassaballah2023metaheuristic}. All three report high accuracy after tuning. In the optimisation literature the picture is more critical. Several authors argue that many nature-inspired methods add new names more than new ideas and are often tested weakly \cite{aranha2022metaphor,velasco2024,ma2023performance}, and a component analysis reached this conclusion for the grey wolf optimiser in particular \cite{camacho2023exposing}. In software engineering, a comparison of seven metaheuristics for tuning topic models found most of them comparable to one another \cite{panichella2021lda}.
+
+\textbf{Overfitting during tuning.} A search that evaluates hundreds of settings on the same folds can overfit those folds \cite{cawley2010overfitting}. Tetko \textit{et al.} \cite{tetko2024overfit} found that preset settings could match heavily optimised ones on solubility data. Data leakage is a related risk and has inflated results in many fields \cite{kapoor2023leakage,rosenblatt2024leakage}.
+
+\subsection{Research questions and contributions}
+
+A gain from a metaheuristic is easier to judge when random search gets the same budget and when the gap between training and validation scores is reported. We therefore ask:
+\begin{itemize}
+\item \textbf{Q1.} Do a genetic algorithm (GA), PSO and the grey wolf optimiser (GWO) tune RBF and LVQ networks better than random search with the same budget?
+\item \textbf{Q2.} How much does tuning help on unseen records, and how close do the tuned networks come to standard classifiers?
+\item \textbf{Q3.} Does a penalty on the train--validation gap give models that overfit less, and what does it cost?
+\item \textbf{Q4.} Do the six diagnoses form natural clusters, and can a small set of fuzzy rules separate them?
+\end{itemize}
+
+Our contributions are:
+\begin{itemize}
+\item an equal-budget comparison of four searchers on two networks, with shared starting points, ten seeds and paired tests;
+\item a simple fitness function that penalises overfitting beyond a tolerance, together with an ablation that measures its effect;
+\item a comparison of five clustering families in an unsupervised and a supervised space, which explains why some classes stay hard for every model;
+\item an ANFIS with 32 rules on five discriminants, evaluated on the same folds and test records as all other models.
+\end{itemize}
+
+We also report the negative results. The metaheuristics did not beat random search on the five-fold scores, LVQ gained little from tuning, and a gradient-boosting baseline stayed ahead of all our networks.
